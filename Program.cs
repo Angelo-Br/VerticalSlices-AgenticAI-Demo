@@ -18,9 +18,6 @@ builder.Services.AddApiVersioning()
     })
     .AddOpenApi();
 
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
 // ConfigureAll so this also covers the per-version documents registered by Asp.Versioning.
 builder.Services.ConfigureAll<OpenApiOptions>(options => options.CreateSchemaReferenceId = SchemaIds.Qualified);
 
