@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
 using VerticalSlicesDemo.Domain.Entities;
 using VerticalSlicesDemo.Infrastructure.Databases;
 using VerticalSlicesDemo.Infrastructure.MinimalAPIReflection;
@@ -11,10 +12,10 @@ public static class CreateCustomer
     // ReSharper disable once ClassNeverInstantiated.Global
     public record Request(
         string Name,
-        string MiddleName,
+        string? MiddleName,
         string LastName,
         string Email,
-        string PhoneNumber,
+        string? PhoneNumber,
         DateOnly? DateOfBirth,
         AddressRequest Address
     );
@@ -24,14 +25,14 @@ public static class CreateCustomer
         string StreetName,
         string City,
         string HouseNumber,
-        string Addition,
+        string? Addition,
         string PostalCode,
         string Country
     );
-    
+
     private record Response(Guid CustomerId);
     #endregion
-    
+
     #region Request Validation
     public sealed class Validator : AbstractValidator<Request>
     {
@@ -49,23 +50,17 @@ public static class CreateCustomer
                 .NotEmpty()
                 .EmailAddress();
 
+            // ChildRules only runs when Address is present, so a missing address is a 400, not a NullReferenceException.
             RuleFor(x => x.Address)
-                .NotNull();
-
-            RuleFor(x => x.Address.StreetName)
-                .NotEmpty();
-
-            RuleFor(x => x.Address.City)
-                .NotEmpty();
-
-            RuleFor(x => x.Address.HouseNumber)
-                .NotEmpty();
-
-            RuleFor(x => x.Address.PostalCode)
-                .NotEmpty();
-
-            RuleFor(x => x.Address.Country)
-                .NotEmpty();
+                .NotNull()
+                .ChildRules(address =>
+                {
+                    address.RuleFor(x => x.StreetName).NotEmpty();
+                    address.RuleFor(x => x.City).NotEmpty();
+                    address.RuleFor(x => x.HouseNumber).NotEmpty();
+                    address.RuleFor(x => x.PostalCode).NotEmpty();
+                    address.RuleFor(x => x.Country).NotEmpty();
+                });
         }
     }
     #endregion
@@ -77,9 +72,10 @@ public static class CreateCustomer
         {
             app.MapPost("/customers", Handler).WithTags("Customers");
         }
-        
+
         private static async Task<IResult> Handler(
             AppDbContext dbContext,
+            HttpContext httpContext,
             Request body,
             IValidator<Request> validator)
         {
@@ -87,19 +83,24 @@ public static class CreateCustomer
             var result = await validator.ValidateAsync(body);
             if (!result.IsValid)
             {
-                return Results.BadRequest(result.Errors);
+                return Results.ValidationProblem(result.ToDictionary());
+            }
+
+            // Email is unique among active customers (also enforced by a filtered unique index).
+            if (await dbContext.Customers.AnyAsync(x => x.Email == body.Email))
+            {
+                return Results.Conflict("A customer with this email already exists.");
             }
 
             // Create customer
             var newCustomer = new Customer
             {
                 Name = body.Name,
-                MiddleName = body.MiddleName,
+                MiddleName = body.MiddleName ?? string.Empty,
                 LastName = body.LastName,
                 Email = body.Email,
-                PhoneNumber = body.PhoneNumber,
+                PhoneNumber = body.PhoneNumber ?? string.Empty,
                 DateOfBirth = body.DateOfBirth,
-                IsEmailConfirmed = false,
 
                 Addresses =
                 [
@@ -108,7 +109,7 @@ public static class CreateCustomer
                         StreetName = body.Address.StreetName,
                         City = body.Address.City,
                         HouseNumber = body.Address.HouseNumber,
-                        Addition = body.Address.Addition,
+                        Addition = body.Address.Addition ?? string.Empty,
                         PostalCode = body.Address.PostalCode,
                         Country = body.Address.Country,
 
@@ -125,7 +126,7 @@ public static class CreateCustomer
 
             // Return results
             return Results.Created(
-                $"/customers/{newCustomer.Id}",
+                $"{httpContext.Request.Path}/{newCustomer.Id}",
                 new Response(newCustomer.Id));
         }
     }

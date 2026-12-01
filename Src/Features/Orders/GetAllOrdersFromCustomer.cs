@@ -43,7 +43,7 @@ public static class GetAllOrdersFromCustomer
         // To map the endpoint using minimal api's
         public void MapEndpoint(IEndpointRouteBuilder app)
         {
-            app.MapGet("/customers/{customerId:guid}/orders", Handler).WithTags("Orders");;
+            app.MapGet("/customers/{customerId:guid}/orders", Handler).WithTags("Orders");
         }
         
         // logic handling part of the endpoint, combined with response part of the minimal API endpoint

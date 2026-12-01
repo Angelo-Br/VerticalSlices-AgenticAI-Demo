@@ -22,7 +22,4 @@ public class Product : BaseEntity
     
     // Fk area
     public ICollection<OrderProduct> OrderProducts { get; set; } = [];
-    
-    //public Guid? CategoryId { get; set; }
-    //public Category? Category { get; set; }
 }

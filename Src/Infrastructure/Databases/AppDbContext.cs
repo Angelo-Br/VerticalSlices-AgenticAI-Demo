@@ -30,6 +30,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<OrderAddress>().HasQueryFilter(c => c.DeletedAt == null);
         modelBuilder.Entity<OrderProduct>().HasQueryFilter(c => c.DeletedAt == null);
         
+        // Unique among active customers only, so a soft-deleted customer's email can be reused.
+        modelBuilder.Entity<Customer>()
+            .HasIndex(c => c.Email)
+            .IsUnique()
+            .HasFilter("\"DeletedAt\" IS NULL");
+
         // Entity configuration
         modelBuilder.Entity<Order>(builder =>
         {

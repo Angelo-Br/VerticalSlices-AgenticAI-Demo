@@ -12,11 +12,11 @@ public class Order : BaseEntity
     public ICollection<OrderProduct> OrderProducts { get; set; } = [];
 
     public Guid BillingAddressId { get; set; }
-    public required OrderAddress BillingAddress { get; set; } = null!;
+    public required OrderAddress BillingAddress { get; set; }
     
     public Guid DeliveryAddressId { get; set; }
-    public required OrderAddress DeliveryAddress { get; set; } = null!;
+    public required OrderAddress DeliveryAddress { get; set; }
     
     public Guid CustomerId { get; set; }
-    public required Customer Customer { get; set; } = null!;
+    public required Customer Customer { get; set; }
 }

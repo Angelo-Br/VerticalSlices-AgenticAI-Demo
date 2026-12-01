@@ -9,7 +9,6 @@ using VerticalSlicesDemo.Infrastructure.Databases;
 using VerticalSlicesDemo.Infrastructure.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddApiVersioning()
     .AddApiExplorer(options =>
@@ -36,27 +35,53 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
         .AddInterceptors(sp.GetRequiredService<BaseEntityInterceptor>());
 });
 
+// RFC 7807 bodies for exceptions and bare status codes (https://datatracker.ietf.org/doc/html/rfc7807).
 builder.Services.AddProblemDetails();
 
-// Build the app
 var app = builder.Build();
 
-// versioning
-app.MapOpenApi().WithDocumentPerVersion();
-app.MapScalarApiReference(options =>
+// Exception handling first so it wraps everything below it. Development gets the built-in developer exception page.
+if (app.Environment.IsProduction())
 {
-    var descriptions = app.DescribeApiVersions();
+    app.UseExceptionHandler();
+    app.UseHsts();
+}
 
-    for (var i = 0; i < descriptions.Count; i++)
-    {
-        var description = descriptions[i];
-        var isDefault = i == descriptions.Count - 1;
+app.UseStatusCodePages();
 
-        // isDefault is used to mark the default API version in Scalar.
-        // This decides which version is selected by default when users visit the Scalar UI.
-        options.AddDocument(description.GroupName, description.GroupName, isDefault: isDefault);
-    }
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.Append("Cache-Control", "no-store");
+    context.Response.Headers.Append("Content-Security-Policy", "frame-ancestors 'none'");
+    context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.Append("X-Frame-Options", "DENY");
+    context.Response.Headers.Append("Referrer-Policy", "no-referrer");
+
+    await next();
 });
+
+if (!string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase))
+{
+    app.UseHttpsRedirection();
+}
+
+// API docs are a development aid; the Compose app service runs as Development so Scalar stays available there.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().WithDocumentPerVersion();
+    app.MapScalarApiReference(options =>
+    {
+        var descriptions = app.DescribeApiVersions();
+
+        for (var i = 0; i < descriptions.Count; i++)
+        {
+            var description = descriptions[i];
+
+            // The last (newest) version is the one Scalar selects by default.
+            options.AddDocument(description.GroupName, description.GroupName, isDefault: i == descriptions.Count - 1);
+        }
+    });
+}
 
 ApiVersionSet apiVersionSet = app.NewApiVersionSet()
     .HasApiVersion(new ApiVersion(1))
@@ -75,46 +100,4 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
 }
 
-app.Use(async (context, next) =>
-{
-    context.Response.Headers.Append("Cache-Control", "no-store");
-    context.Response.Headers.Append("Content-Security-Policy", "frame-ancestors 'none'");
-    context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
-    context.Response.Headers.Append("X-Frame-Options", "DENY");
-    context.Response.Headers.Append("Referrer-Policy", "no-referrer");
-
-    await next();
-});
-
-// compliance to rfc 7807 https://datatracker.ietf.org/doc/html/rfc7807
-app.UseStatusCodePages(async statusCodeContext 
-    => await Results.Problem(statusCode: statusCodeContext.HttpContext.Response.StatusCode)
-        .ExecuteAsync(statusCodeContext.HttpContext));
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-
-}
-
-if (app.Environment.IsProduction())
-{
-    // compliance to rfc 7807 https://datatracker.ietf.org/doc/html/rfc7807
-    app.UseExceptionHandler(exceptionHandlerApp 
-        => exceptionHandlerApp.Run(async context 
-            => await Results.Problem()
-                .ExecuteAsync(context)));
-    app.UseHsts();
-}
-
-if (!string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase))
-{
-    app.UseHttpsRedirection();
-}
-
 app.Run();
-
-
-
-
-

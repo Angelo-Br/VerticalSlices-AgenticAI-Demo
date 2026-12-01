@@ -12,7 +12,7 @@ public class Customer : BaseEntity
 
     public required string Email { get; set; }
 
-    public required bool IsEmailConfirmed { get; set; } = false;
+    public bool IsEmailConfirmed { get; set; }
     
     public string PhoneNumber { get; set; } = string.Empty;
     

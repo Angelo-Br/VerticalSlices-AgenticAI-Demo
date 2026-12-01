@@ -63,13 +63,14 @@ public static class CreateProduct
         private static async Task<IResult> Handler(
             AppDbContext dbContext,
             Request body,
+            HttpContext httpContext,
             IValidator<Request> validator)
         {
             // Validate incoming request
             var result = await validator.ValidateAsync(body);
             if (!result.IsValid)
             {
-                return Results.BadRequest(result.Errors);
+                return Results.ValidationProblem(result.ToDictionary());
             }
 
             // Create product
@@ -90,7 +91,7 @@ public static class CreateProduct
 
             // Return result
             return Results.Created(
-                $"/products/{newProduct.Id}",
+                $"{httpContext.Request.Path}/{newProduct.Id}",
                 new Response(newProduct.Id));
         }
     }

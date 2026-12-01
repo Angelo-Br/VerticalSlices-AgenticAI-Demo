@@ -22,6 +22,7 @@ services:
     profiles: ["app"]
     build: .
     environment:
+      ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: Host=db;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Database=${POSTGRES_DB}
     ports:
       - "8080:8080"

@@ -16,9 +16,9 @@ public class Address : BaseEntity
     
     public required string Country { get; set; }
     
-    public required bool IsStandardDeliveryAddress { get; set; } = false;
+    public bool IsStandardDeliveryAddress { get; set; }
     
-    public required bool IsStandardBillingAddress { get; set; } = false;
+    public bool IsStandardBillingAddress { get; set; }
     
     // Fk Area
     public Guid CustomerId { get; set; }
